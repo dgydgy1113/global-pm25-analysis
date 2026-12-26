@@ -1,0 +1,102 @@
+---
+title: "frst232_groupproject_group9"
+author: "Alex Nguyen, Dogyun Yoon, Richard Tang, Leo Yuan, Alex Harris"
+format: revealjs
+editor: visual
+---
+
+```{r}
+library(tidyverse)
+library(lubridate)
+library(here)
+library(knitr)
+```
+
+```{r}
+pm25 <- read_csv(here("data", "outdoor-air-pollution-exposure.csv"))
+
+glimpse(pm25)
+names(pm25)
+
+```
+
+## Filtering out continents
+
+```{r}
+pm25_filtered <- pm25 |>
+  filter(nchar(Code) == 3)
+```
+
+```{r}
+pm25_change <- pm25_filtered |>
+  rename(pm25 = 4) |>
+  filter(Year %in% c(1999, 2024)) |>
+  filter(!is.na(pm25)) |>
+  group_by(Entity) |>
+  filter(n_distinct(Year) == 2) |>
+  summarise(
+    pm25_1999 = pm25[Year == 1999][1],
+    pm25_2024 = pm25[Year == 2024][1],
+    change = pm25_2024 - pm25_1999,
+    percent_change = change / pm25_1999 * 100,
+    .groups = "drop"
+  )
+
+top10 <- pm25_change |>
+  arrange(desc(change)) |>
+  slice_head(n = 10)
+
+knitr::kable(top5, digits = 2)
+
+ggplot(top10, aes(
+  x = reorder(Entity, -percent_change),
+  y = percent_change
+)) +
+  geom_col(fill = "#00A000") +
+  labs(
+    title = "Top 10 Countries with the Largest PM2.5 Increase (percentage)",
+    subtitle = "1999–2024",
+    x = "Country",
+    y = "Change in PM2.5 (%)"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+ggplot(top10, aes(
+  x = reorder(Entity, -change),
+  y = change
+)) +
+  geom_col(fill = "#7000A0") +
+  labs(
+    title = "Top 10 Countries with the Largest PM2.5 Increase (absolute value)",
+    subtitle = "1999–2024",
+    x = "Country",
+    y = "Change in PM2.5 (µg/m³)"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+## Summary of data in table (might not need)
+
+```{r}
+pm25_summary <- pm25_filtered |>
+  rename(pm25 = 4) |>
+  group_by(Year) |>
+  summarise(
+    min_pm25 = min(pm25, na.rm = TRUE),
+    max_pm25 = max(pm25, na.rm = TRUE),
+    median_pm25 = median(pm25, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+pm25_summary |>
+  knitr::kable(
+    caption = "PM2.5 Summary Statistics Over the Years",
+    digits = 2
+  )
+
+
+```
